@@ -1,0 +1,574 @@
+{
+ "generated_at": "2026-12-04T08:00:44+07:00",
+ "interval_minutes": 720,
+ "demo_history": false,
+ "origin": {
+  "code": "HAN",
+  "name": "Hà Nội"
+ },
+ "slots": [
+  {
+   "key": "sang",
+   "label": "Sáng"
+  },
+  {
+   "key": "trua",
+   "label": "Trưa"
+  },
+  {
+   "key": "toi",
+   "label": "Tối"
+  }
+ ],
+ "routes": [
+  {
+   "id": "CXR-HAN",
+   "code": "HAN",
+   "name": "Hà Nội",
+   "note": "Cam Ranh → Hà Nội.",
+   "origin": {
+    "code": "CXR",
+    "name": "Cam Ranh"
+   },
+   "fares": [
+    {
+     "date": "2026-12-13",
+     "sang": {
+      "price": 902181,
+      "airline": "VietJet Air",
+      "dep": "08:45",
+      "prev": 902181
+     },
+     "toi": {
+      "price": 1493936,
+      "airline": "VietJet Air",
+      "dep": "20:45",
+      "prev": 902181
+     },
+     "trua": {
+      "price": 2212683,
+      "airline": "Sun PhuQuoc Airways",
+      "dep": "17:45",
+      "prev": 2216245
+     }
+    },
+    {
+     "date": "2026-12-14",
+     "trua": {
+      "price": 913351,
+      "airline": "VietJet Air",
+      "dep": "13:25",
+      "prev": 902181
+     },
+     "sang": {
+      "price": 889773,
+      "airline": "VietJet Air",
+      "dep": "08:45",
+      "prev": 902181
+     },
+     "toi": {
+      "price": 889773,
+      "airline": "VietJet Air",
+      "dep": "18:05",
+      "prev": 902181
+     }
+    }
+   ]
+  },
+  {
+   "id": "CXR-HPH",
+   "code": "HPH",
+   "name": "Hải Phòng",
+   "note": "Cam Ranh → Hải Phòng.",
+   "origin": {
+    "code": "CXR",
+    "name": "Cam Ranh"
+   },
+   "fares": [
+    {
+     "date": "2026-12-13",
+     "sang": {
+      "price": 1710790,
+      "airline": "VietJet Air",
+      "dep": "10:55",
+      "prev": 1710790
+     },
+     "trua": {
+      "price": 2420522,
+      "airline": "VietJet Air",
+      "dep": "12:30",
+      "prev": 2222197
+     },
+     "toi": {
+      "price": 2564133,
+      "airline": "Vietnam Airlines",
+      "dep": "19:20",
+      "prev": 2329703
+     }
+    },
+    {
+     "date": "2026-12-14",
+     "sang": {
+      "price": 1478981,
+      "airline": "VietJet Air",
+      "dep": "10:55",
+      "prev": 1478981
+     },
+     "toi": {
+      "price": 2320000,
+      "airline": "Vietnam Airlines",
+      "dep": "19:20",
+      "prev": 2213473
+     },
+     "trua": {
+      "price": 3596413,
+      "airline": "Vietnam Airlines • Đơn vị khai thác: Vietnam Air Service",
+      "dep": "13:25",
+      "prev": 3705748
+     }
+    }
+   ]
+  },
+  {
+   "id": "DLI-HAN",
+   "code": "HAN",
+   "name": "Hà Nội",
+   "note": "Đà Lạt → Hà Nội.",
+   "origin": {
+    "code": "DLI",
+    "name": "Đà Lạt"
+   },
+   "fares": [
+    {
+     "date": "2026-12-13",
+     "trua": {
+      "price": 2778143,
+      "airline": "VietJet Air",
+      "dep": "12:30",
+      "prev": 2768703
+     },
+     "toi": {
+      "price": 2778143,
+      "airline": "VietJet Air",
+      "dep": "21:30",
+      "prev": 2768703
+     },
+     "sang": {
+      "price": 2450000,
+      "airline": "Vietnam Airlines và VietJet Air",
+      "dep": "07:45",
+      "prev": 2592564
+     }
+    },
+    {
+     "date": "2026-12-14",
+     "trua": {
+      "price": 2417847,
+      "airline": "VietJet Air",
+      "dep": "12:30",
+      "prev": 2415393
+     },
+     "toi": {
+      "price": 2632485,
+      "airline": "VietJet Air",
+      "dep": "21:30",
+      "prev": 2650781
+     },
+     "sang": {
+      "price": 3084231,
+      "airline": "Vietnam Airlines",
+      "dep": "07:45",
+      "prev": 3112181
+     }
+    }
+   ]
+  },
+  {
+   "id": "DLI-HPH",
+   "code": "HPH",
+   "name": "Hải Phòng",
+   "note": "Đà Lạt → Hải Phòng.",
+   "origin": {
+    "code": "DLI",
+    "name": "Đà Lạt"
+   },
+   "fares": [
+    {
+     "date": "2026-12-13",
+     "toi": {
+      "price": 3088999,
+      "airline": "VietJet Air",
+      "dep": "18:15",
+      "prev": 3077999
+     },
+     "sang": {
+      "price": 2790719,
+      "airline": "Vietnam Airlines",
+      "dep": "07:45",
+      "prev": 2877461
+     },
+     "trua": {
+      "price": 4793181,
+      "airline": "Vietnam Airlines",
+      "dep": "14:35",
+      "prev": 4793181
+     }
+    },
+    {
+     "date": "2026-12-14",
+     "toi": {
+      "price": 1892516,
+      "airline": "VietJet Air",
+      "dep": "18:15",
+      "prev": 1892516
+     },
+     "sang": {
+      "price": 2961580,
+      "airline": "VietJet Air",
+      "dep": "07:55",
+      "prev": 3133868
+     },
+     "trua": {
+      "price": 3555181,
+      "airline": "Vietnam Airlines",
+      "dep": "14:35",
+      "prev": 3555181
+     }
+    }
+   ]
+  },
+  {
+   "id": "SGN-HAN",
+   "code": "HAN",
+   "name": "Hà Nội",
+   "note": "Sài Gòn → Hà Nội.",
+   "origin": {
+    "code": "SGN",
+    "name": "TP.HCM"
+   },
+   "fares": [
+    {
+     "date": "2026-12-13",
+     "sang": {
+      "price": 1723221,
+      "airline": "Vietravel Airlines",
+      "dep": "05:40",
+      "prev": 1728112
+     },
+     "toi": {
+      "price": 1723221,
+      "airline": "Vietravel Airlines",
+      "dep": "21:40",
+      "prev": 1728112
+     },
+     "trua": null
+    },
+    {
+     "date": "2026-12-14",
+     "toi": {
+      "price": 1715288,
+      "airline": "VietJet Air",
+      "dep": "18:40",
+      "prev": 1654785
+     },
+     "sang": {
+      "price": 1715014,
+      "airline": "Vietravel Airlines",
+      "dep": "05:40",
+      "prev": 1655100
+     },
+     "trua": {
+      "price": 1877768,
+      "airline": "VietJet Air",
+      "dep": "12:50",
+      "prev": 1861854
+     }
+    }
+   ]
+  },
+  {
+   "id": "SGN-HPH",
+   "code": "HPH",
+   "name": "Hải Phòng",
+   "note": "Sài Gòn → Hải Phòng.",
+   "origin": {
+    "code": "SGN",
+    "name": "TP.HCM"
+   },
+   "fares": [
+    {
+     "date": "2026-12-13",
+     "trua": {
+      "price": 1586850,
+      "airline": "VietJet Air",
+      "dep": "16:30",
+      "prev": 1579506
+     },
+     "sang": {
+      "price": 1586850,
+      "airline": "VietJet Air",
+      "dep": "07:00",
+      "prev": 1579506
+     },
+     "toi": {
+      "price": 1765557,
+      "airline": "Vietnam Airlines",
+      "dep": "18:45",
+      "prev": 1743628
+     }
+    },
+    {
+     "date": "2026-12-14",
+     "toi": {
+      "price": 1617059,
+      "airline": "Sun PhuQuoc Airways",
+      "dep": "18:00",
+      "prev": 1641959
+     },
+     "trua": {
+      "price": 1639522,
+      "airline": "VietJet Air",
+      "dep": "16:30",
+      "prev": 1599984
+     },
+     "sang": {
+      "price": 1776981,
+      "airline": "VietJet Air",
+      "dep": "07:00",
+      "prev": 1736533
+     }
+    }
+   ]
+  }
+ ],
+ "history": [
+  {
+   "t": "2026-11-28T09:00:00+07:00",
+   "min": {
+    "CXR-HAN": 1539978,
+    "CXR-HPH": 1701482,
+    "DLI-HAN": 2016514,
+    "DLI-HPH": 1894781,
+    "SGN-HAN": 1539978,
+    "SGN-HPH": 1440980
+   }
+  },
+  {
+   "t": "2026-11-28T20:00:00+07:00",
+   "min": {
+    "CXR-HAN": 1528277,
+    "CXR-HPH": 1683896,
+    "DLI-HAN": 2093684,
+    "DLI-HPH": 1867895,
+    "SGN-HAN": 1543950,
+    "SGN-HPH": 1528277
+   }
+  },
+  {
+   "t": "2026-11-29T07:00:00+07:00",
+   "min": {
+    "CXR-HAN": 1528277,
+    "CXR-HPH": 1680260,
+    "DLI-HAN": 2180577,
+    "DLI-HPH": 1867895,
+    "SGN-HAN": 1528277,
+    "SGN-HPH": 1462814
+   }
+  },
+  {
+   "t": "2026-11-29T07:00:00+07:00",
+   "min": {
+    "CXR-HAN": 1528277,
+    "CXR-HPH": 1680260,
+    "DLI-HAN": 2180577,
+    "DLI-HPH": 1867895,
+    "SGN-HAN": 1528277,
+    "SGN-HPH": 1462814
+   }
+  },
+  {
+   "t": "2026-11-29T08:00:00+07:00",
+   "min": {
+    "CXR-HAN": 1528277,
+    "CXR-HPH": 1680260,
+    "DLI-HAN": 2180577,
+    "DLI-HPH": 1867895,
+    "SGN-HAN": 1528277,
+    "SGN-HPH": 1462814
+   }
+  },
+  {
+   "t": "2026-11-29T13:00:00+07:00",
+   "min": {
+    "CXR-HAN": 1528277,
+    "CXR-HPH": 1680260,
+    "DLI-HAN": 2180577,
+    "DLI-HPH": 1867895,
+    "SGN-HAN": 1528277,
+    "SGN-HPH": 1443807
+   }
+  },
+  {
+   "t": "2026-11-29T20:00:00+07:00",
+   "min": {
+    "CXR-HAN": 1373057,
+    "CXR-HPH": 1680260,
+    "DLI-HAN": 2180577,
+    "DLI-HPH": 1867895,
+    "SGN-HAN": 1545873,
+    "SGN-HPH": 1437471
+   }
+  },
+  {
+   "t": "2026-11-30T08:00:00+07:00",
+   "min": {
+    "CXR-HAN": 1373057,
+    "CXR-HPH": 1680260,
+    "DLI-HAN": 2180577,
+    "DLI-HPH": 1867895,
+    "SGN-HAN": 1545873,
+    "SGN-HPH": 1437471
+   }
+  },
+  {
+   "t": "2026-11-30T13:00:00+07:00",
+   "min": {
+    "CXR-HAN": 1373057,
+    "CXR-HPH": 1582615,
+    "DLI-HAN": 2211564,
+    "DLI-HPH": 1868151,
+    "SGN-HAN": 1570354,
+    "SGN-HPH": 1463068
+   }
+  },
+  {
+   "t": "2026-11-30T20:00:00+07:00",
+   "min": {
+    "CXR-HAN": 1542665,
+    "CXR-HPH": 1577950,
+    "DLI-HAN": 2173798,
+    "DLI-HPH": 1894781,
+    "SGN-HAN": 1678771,
+    "SGN-HPH": 1463068
+   }
+  },
+  {
+   "t": "2026-12-01T08:00:00+07:00",
+   "min": {
+    "CXR-HAN": 1416397,
+    "CXR-HPH": 1570848,
+    "DLI-HAN": 2253592,
+    "DLI-HPH": 1863818,
+    "SGN-HAN": 1675847,
+    "SGN-HPH": 1435971
+   }
+  },
+  {
+   "t": "2026-12-01T13:00:00+07:00",
+   "min": {
+    "CXR-HAN": 1544237,
+    "CXR-HPH": 1570848,
+    "DLI-HAN": 2291581,
+    "DLI-HPH": 1863818,
+    "SGN-HAN": 1688517,
+    "SGN-HPH": 1558563
+   }
+  },
+  {
+   "t": "2026-12-01T20:00:00+07:00",
+   "min": {
+    "CXR-HAN": 1544237,
+    "CXR-HPH": 1567783,
+    "DLI-HAN": 2364956,
+    "DLI-HPH": 1863818,
+    "SGN-HAN": 1688517,
+    "SGN-HPH": 1551486
+   }
+  },
+  {
+   "t": "2026-12-02T08:00:00+07:00",
+   "min": {
+    "CXR-HAN": 1554283,
+    "CXR-HPH": 1567783,
+    "DLI-HAN": 2434781,
+    "DLI-HPH": 1873114,
+    "SGN-HAN": 1697437,
+    "SGN-HPH": 1566413
+   }
+  },
+  {
+   "t": "2026-12-02T13:00:00+07:00",
+   "min": {
+    "CXR-HAN": 1543372,
+    "CXR-HPH": 1583124,
+    "DLI-HAN": 2378542,
+    "DLI-HPH": 1876714,
+    "SGN-HAN": 1437367,
+    "SGN-HPH": 1569211
+   }
+  },
+  {
+   "t": "2026-12-02T20:00:00+07:00",
+   "min": {
+    "CXR-HAN": 1543372,
+    "CXR-HPH": 1583124,
+    "DLI-HAN": 2379570,
+    "DLI-HPH": 1877228,
+    "SGN-HAN": 1688591,
+    "SGN-HPH": 1569211
+   }
+  },
+  {
+   "t": "2026-12-03T08:00:00+07:00",
+   "min": {
+    "CXR-HAN": 1555515,
+    "CXR-HPH": 1603353,
+    "DLI-HAN": 2398292,
+    "DLI-HPH": 1891997,
+    "SGN-HAN": 1701876,
+    "SGN-HPH": 1509955
+   }
+  },
+  {
+   "t": "2026-12-03T13:00:00+07:00",
+   "min": {
+    "CXR-HAN": 875908,
+    "CXR-HPH": 1474576,
+    "DLI-HAN": 2418243,
+    "DLI-HPH": 1894781,
+    "SGN-HAN": 1709383,
+    "SGN-HPH": 1575307
+   }
+  },
+  {
+   "t": "2026-12-03T20:00:00+07:00",
+   "min": {
+    "CXR-HAN": 902181,
+    "CXR-HPH": 1478981,
+    "DLI-HAN": 2415393,
+    "DLI-HPH": 1892516,
+    "SGN-HAN": 1654785,
+    "SGN-HPH": 1579506
+   }
+  },
+  {
+   "t": "2026-12-04T08:00:00+07:00",
+   "min": {
+    "CXR-HAN": 889773,
+    "CXR-HPH": 1478981,
+    "DLI-HAN": 2417847,
+    "DLI-HPH": 1892516,
+    "SGN-HAN": 1715014,
+    "SGN-HPH": 1586850
+   }
+  }
+ ],
+ "last_run": {
+  "ts": "2026-12-04T08:00:44+07:00",
+  "ok": true,
+  "cells_filled": 35,
+  "cells_total": 36,
+  "duration_s": 226.9,
+  "errors": []
+ }
+}

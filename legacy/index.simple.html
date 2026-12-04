@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fare the Flight — HAN</title>
+<meta name="theme-color" content="#f4ead2">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23f4ead2'/><text x='50' y='68' font-size='52' text-anchor='middle' fill='%237a2c1d'>✈</text></svg>">
+<style>
+  :root{
+    --bg:#f4ead2; --ink:#7a2c1d; --sand:#a24a31; --line:rgba(122,44,29,.18);
+    --card:#faf4e6; --hit:#7a2c1d; --hitfg:#f4ead2; --muted:#b07a66;
+    --sans:'Be Vietnam Pro',system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+    --serif:'Yeseva One',Georgia,serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    background:var(--bg);color:var(--ink);font-family:var(--sans);
+    padding:clamp(18px,3.2vw,44px);line-height:1.45;
+    -webkit-font-smoothing:antialiased;
+  }
+  header{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px 18px;margin-bottom:clamp(16px,2.4vh,28px)}
+  h1{font-family:var(--serif);font-weight:400;font-size:clamp(26px,3.4vw,44px);letter-spacing:.4px}
+  h1 .slash{font-family:var(--sans);font-weight:700;font-style:italic;font-size:.62em;vertical-align:.12em;margin:0 .08em}
+  .meta{font-size:clamp(11px,1.15vw,13px);color:var(--sand);letter-spacing:.06em;text-transform:uppercase}
+  .meta b{font-variant-numeric:tabular-nums;font-weight:600;color:var(--ink)}
+  .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#3f8f4a;margin-right:6px;vertical-align:1px;box-shadow:0 0 0 3px rgba(63,143,74,.16)}
+  .dot.stale{background:#b23b2e;box-shadow:0 0 0 3px rgba(178,59,46,.16)}
+  main{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:clamp(14px,1.6vw,22px)}
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:clamp(14px,1.5vw,20px);display:flex;flex-direction:column;gap:10px;
+    box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 10px 24px -18px rgba(70,30,10,.5);
+  }
+  .card h2{font-size:clamp(15px,1.5vw,19px);font-weight:700;letter-spacing:.02em;display:flex;align-items:baseline;gap:8px}
+  .card h2 small{font-size:.72em;font-weight:500;color:var(--muted);letter-spacing:.08em}
+  .best{
+    align-self:flex-start;font-size:clamp(11px,1.1vw,13px);font-weight:600;color:var(--hitfg);
+    background:var(--hit);border-radius:999px;padding:3px 10px;letter-spacing:.03em;
+    font-variant-numeric:tabular-nums;
+  }
+  .note{font-size:12px;color:var(--muted);font-style:italic;min-height:0}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  thead th{
+    font-size:10.5px;text-transform:uppercase;letter-spacing:.12em;color:var(--sand);
+    font-weight:600;text-align:right;padding:6px 4px;border-bottom:1px solid var(--line)
+  }
+  thead th:first-child{text-align:left}
+  tbody td{padding:7px 4px;text-align:right;border-bottom:1px dashed var(--line);font-size:clamp(12.5px,1.25vw,14.5px)}
+  tbody td:first-child{text-align:left;color:var(--sand);font-weight:600;white-space:nowrap}
+  tbody tr:last-child td{border-bottom:0}
+  td .price{white-space:nowrap}
+  td .air{display:block;font-size:10px;color:var(--muted);letter-spacing:.02em;font-variant-numeric:normal}
+  td.cheap .price{font-weight:800;color:var(--ink)}
+  td.cheap{position:relative}
+  td.cheap::after{
+    content:"";position:absolute;left:2px;right:2px;bottom:2px;height:3px;border-radius:2px;
+    background:rgba(122,44,29,.35)
+  }
+  td.empty .price{color:var(--muted);font-weight:400}
+  .hist{margin-top:clamp(18px,2.4vh,30px)}
+  .hist h3{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--sand);margin-bottom:10px;font-weight:600}
+  .charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+  .chart{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+  .chart .lbl{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:4px}
+  .chart .lbl b{color:var(--ink)}
+  .chart svg{display:block;width:100%;height:54px}
+  footer{margin-top:clamp(16px,2vh,26px);font-size:11px;color:var(--muted);letter-spacing:.04em;display:flex;flex-wrap:wrap;gap:6px 16px}
+  .err{color:#b23b2e;font-weight:600}
+  @media (max-width:430px){
+    thead th{font-size:9.5px;letter-spacing:.08em}
+    tbody td{font-size:12px;padding:6px 2px}
+    td .air{font-size:9px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Fare the Flight <span style="font-size:.5em;color:var(--sand);font-family:var(--sans);font-weight:500;letter-spacing:.1em">· HAN → SGN / DLI / CXR</span></h1>
+  <div class="meta" id="meta"><span class="dot" id="dot"></span>Đang tải…</div>
+</header>
+
+<main id="routes"></main>
+
+<section class="hist">
+  <h3>Lịch sử giá rẻ nhất (theo giờ)</h3>
+  <div class="charts" id="charts"></div>
+</section>
+
+<footer>
+  <span id="foot">nguồn: skyscanner.com.vn · giá all-in 1 chiều · tự cập nhật mỗi 60 phút</span>
+</footer>
+
+<script>
+const SLOT_LABEL = {sang:"Sáng", trua:"Trưa", toi:"Tối"};
+const ROUTE_NAME = {SGN:"TP.HCM", DLI:"Đà Lạt", CXR:"Cam Ranh"};
+const fmt = n => n == null ? "—" : n.toLocaleString("vi-VN") + "₫";
+const ddmm = iso => { const [y,m,d] = iso.split("-"); return `${d}/${m}`; };
+
+function minOf(row){ return ["sang","trua","toi"].map(k=>row[k]?.price).filter(v=>v!=null).reduce((a,b)=>Math.min(a,b), Infinity); }
+function routeMin(r){ const v = r.fares.map(minOf).filter(x=>isFinite(x)); return v.length?Math.min(...v):null; }
+
+function cardHTML(r){
+  const rmin = routeMin(r);
+  let rows = "";
+  for(const f of r.fares){
+    const best = minOf(f);
+    rows += "<tr>";
+    rows += `<td>${ddmm(f.date)}</td>`;
+    for(const k of ["sang","trua","toi"]){
+      const c = f[k];
+      if(!c){ rows += `<td class="empty"><span class="price">—</span></td>`; continue; }
+      const cls = (isFinite(best) && c.price === best) ? "cheap" : "";
+      const air = c.airline ? `<span class="air">${c.airline}${c.dep? " · "+c.dep : ""}</span>` : "";
+      rows += `<td class="${cls}"><span class="price">${fmt(c.price)}</span>${air}</td>`;
+    }
+    rows += "</tr>";
+  }
+  return `<article class="card">
+    <h2>${ROUTE_NAME[r.code]||r.name} <small>HAN→${r.code}</small></h2>
+    ${rmin!=null?`<span class="best">rẻ nhất ${fmt(rmin)}</span>`:""}
+    ${r.note?`<div class="note">${r.note}</div>`:""}
+    <table>
+      <thead><tr><th>Ngày</th><th>Sáng</th><th>Trưa</th><th>Tối</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+  </article>`;
+}
+
+function sparkline(points, w=240, h=54){
+  if(points.length < 2) return `<div style="height:54px;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted);font-style:italic">chưa đủ dữ liệu — cần ≥2 lần chạy</div>`;
+  const vals = points.map(p=>p.v), mn = Math.min(...vals), mx = Math.max(...vals);
+  const span = mx - mn || 1, P = 6;
+  const X = i => P + i * (w - 2*P) / (points.length - 1);
+  const Y = v => h - P - (v - mn) * (h - 2*P) / span;
+  const d = points.map((p,i)=>`${i?"L":"M"}${X(i).toFixed(1)},${Y(p.v).toFixed(1)}`).join(" ");
+  const last = points[points.length-1];
+  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+    <path d="${d}" fill="none" stroke="#7a2c1d" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${X(points.length-1).toFixed(1)}" cy="${Y(last.v).toFixed(1)}" r="2.6" fill="#7a2c1d"/>
+  </svg>`;
+}
+
+function renderCharts(data){
+  const el = document.getElementById("charts");
+  const hist = data.history || [];
+  el.innerHTML = (data.routes||[]).map(r=>{
+    const pts = hist.filter(h=>h.min && h.min[r.code]!=null).slice(-72).map(h=>({t:h.t, v:h.min[r.code]}));
+    const lastV = pts.length ? pts[pts.length-1].v : null;
+    const lo = pts.length ? Math.min(...pts.map(p=>p.v)) : null;
+    const hi = pts.length ? Math.max(...pts.map(p=>p.v)) : null;
+    return `<div class="chart">
+      <div class="lbl"><span>${ROUTE_NAME[r.code]||r.name} · HAN→${r.code}</span>
+        <span><b>${fmt(lastV)}</b>${lo!=null?` · min ${fmt(lo)}`:""}${hi!=null?` · max ${fmt(hi)}`:""}</span></div>
+      ${sparkline(pts)}
+    </div>`;
+  }).join("");
+}
+
+async function load(){
+  try{
+    const res = await fetch("fares.json?t=" + Date.now(), {cache:"no-store"});
+    if(!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    document.getElementById("routes").innerHTML = (data.routes||[]).map(cardHTML).join("");
+    renderCharts(data);
+    const gen = new Date(data.generated_at);
+    const ageMin = Math.round((Date.now() - gen.getTime())/60000);
+    const stale = ageMin > 150;
+    document.getElementById("meta").innerHTML =
+      `<span class="dot${stale?" stale":""}"></span>cập nhật <b>${gen.toLocaleString("vi-VN",{hour12:false})}</b>` +
+      ` · ${ageMin} phút trước · chu kỳ <b>${data.interval_minutes||60}p</b>` +
+      (stale?` · <span class="err">dữ liệu cũ</span>`:"");
+  }catch(e){
+    document.getElementById("meta").innerHTML = `<span class="dot stale"></span><span class="err">không tải được fares.json — ${e.message}</span>`;
+  }
+}
+load();
+setInterval(load, 300000);
+</script>
+</body>
+</html>

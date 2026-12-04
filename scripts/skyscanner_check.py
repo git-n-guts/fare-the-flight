@@ -222,7 +222,8 @@ def one_date(win, frm, to, date):
     for attempt in range(3):
         try:
             txt, title = fetch_text(win, url, wait=45 if attempt == 0 else 55)
-            if f"{dd} thg" not in txt and f"{dd} tháng" not in txt:
+            # (?<!\d): "1 thg" không được khớp nhầm "11 thg"/"21 thg"
+            if not re.search(rf"(?<!\d){dd} (thg|tháng)", txt):
                 last = f"đọc nhầm trang (không thấy ngày {dd})"
                 time.sleep(5)
                 continue

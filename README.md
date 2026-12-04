@@ -51,13 +51,13 @@ Chrome thật đã đăng nhập & warm cookie mới qua được. Vì vậy scr
 
 | Đường dẫn | Vai trò |
 |---|---|
-| `index.html` | Dashboard: KPI hero + KPI từng chặng, heatmap theo ngày × khung giờ, 2 line chart (theo ngày bay & theo lần quét), bảng full, dark mode, tooltip. Tự fetch `fares.json` mỗi 5 phút, cảnh báo "dữ liệu cũ" khi `generated_at` quá hạn. |
+| `index.html` | Dashboard: KPI hero + KPI từng chặng, heatmap theo ngày × khung giờ, 2 line chart (theo ngày bay & theo lần quét), bảng full, dark mode, tooltip. Tự re-fetch `fares.json` theo `interval_minutes` (5–60 phút, không reload cả trang), cảnh báo "dữ liệu cũ" khi `generated_at` quá hạn. |
 | `fares.json` | Dữ liệu mới nhất (đang được track để clone về là xem được ngay). Bị cron ghi đè trên máy chạy. |
 | `scripts/skyscanner_check.py` | Scraper lõi: mở URL Skyscanner, bóc text trang kết quả, parse giá theo 3 khung giờ, lưu lịch sử. Có CLI dùng độc lập. |
 | `scripts/fares_publish.py` | Batch cho 6 chặng: gọi scraper, dựng `fares.json` theo schema, append lịch sử, gắn `prev` (giá lần trước) cho từng ô, in 1 dòng status. |
 | `scripts/fares_cron.sh` | Wrapper cron (`no_agent`): `flock` chống chồng lấn, giữ màn hình :0 tỉnh (DPMS), gọi `fares_publish.py --status`, luôn `exit 0` để cron chỉ gửi đúng 1 dòng. |
-| `scripts/fares_hourly.sh` | Wrapper bản cũ (báo cáo dài), đã deprecated — giữ để tham khảo. |
-| `nginx.conf` | Server block tối giản: chặn file ẩn (`.git`, `.env`), `try_files`. |
+| `tests/test_publish.py` | Test offline (stdlib, không cần Chrome): `python3 -m unittest discover -s tests -v`. |
+| `nginx.conf` | **Allowlist**: chỉ serve `/`, `index.html`, `fares.json`, `legacy/index.simple.html`; mọi path khác 404 (scripts/, README, .git... không lộ). Có gzip + security headers. |
 | `docker-compose.yml` | Chạy dashboard bằng `nginx:alpine`, bind-mount repo read-only, `127.0.0.1:8096`. |
 | `legacy/index.simple.html` | Bản dashboard đơn giản đầu tiên (fallback). |
 
@@ -67,6 +67,7 @@ Chrome thật đã đăng nhập & warm cookie mới qua được. Vì vậy scr
 
 - Linux desktop có **X11 session thật** + Chrome đã đăng nhập Skyscanner (profile thật).
 - `xdotool`, `xclip`, `wmctrl`, ImageMagick (`import`), `python3` ≥ 3.9.
+- Mật khẩu mở keyring: biến môi trường `KEYRING_PASSWORD` hoặc dòng `KEYRING_PASSWORD=` trong `~/.hermes/.env` (`chmod 600`). `SUDO_PASSWORD=` còn được chấp nhận nhưng **deprecated**.
 - Gnome keyring đã unlock (nếu không Chrome treo ở dialog "Authentication required").
 - Python: chỉ stdlib (không cần `pip install`).
 
@@ -86,6 +87,7 @@ python3 scripts/skyscanner_check.py --from HAN --to SGN --nextweek --weekdays 1,
 
 # Batch 6 chặng → fares.json (đường dẫn lấy từ config trong file)
 python3 scripts/fares_publish.py            # in log chi tiết
+python3 -m unittest discover -s tests -v    # test offline
 python3 scripts/fares_publish.py --status   # in đúng 1 dòng cho cron
 ```
 
@@ -203,6 +205,7 @@ sidebar "từ … ₫".
   vừa mở hay kẹt `about:blank`.
 - **Validate ngày sau khi copy**: phải thấy `"<ngày> thg"` trong text, nếu không là đọc nhầm tab cũ
   (race khi chuyển ngày) → retry.
+- **Quét hỏng toàn bộ (0 ô có giá / CAPTCHA)**: `fares.json` giữ nguyên giá cũ, chỉ `last_run` được cập nhật (dashboard hiện ❌ + pill "Dữ liệu cũ"); history không thêm điểm rỗng.
 - **Khung giờ trống là bình thường** (chuyến nội địa hay chỉ có sáng/tối).
 - Chrome thật bị script chiếm focus mỗi lần quét → cadence thấp (2–3 lần/ngày).
 

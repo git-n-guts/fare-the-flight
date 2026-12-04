@@ -54,19 +54,28 @@ def keyring_dialog_open():
 
 
 def unlock_keyring():
-    pw = ""
+    """Mở khoá GNOME keyring. Mật khẩu lấy từ biến môi trường KEYRING_PASSWORD, hoặc dòng
+    KEYRING_PASSWORD= trong ~/.hermes/.env. SUDO_PASSWORD= vẫn được chấp nhận (deprecated,
+    sẽ bị bỏ) để không làm gãy máy đang chạy — nên chuyển sang KEYRING_PASSWORD."""
+    pw = os.environ.get("KEYRING_PASSWORD", "")
     envf = os.path.expanduser("~/.hermes/.env")
-    with open(envf) as f:
-        for line in f:
-            if line.startswith("SUDO_PASSWORD="):
-                pw = line.split("=", 1)[1].strip().strip('"').strip("'")
-                break
+    if not pw and os.path.exists(envf):
+        if os.stat(envf).st_mode & 0o077:
+            print("⚠️ ~/.hermes/.env đang cho group/other đọc — chạy: chmod 600 ~/.hermes/.env",
+                  file=sys.stderr)
+        with open(envf) as f:
+            vals = {}
+            for line in f:
+                for k in ("KEYRING_PASSWORD", "SUDO_PASSWORD"):
+                    if line.startswith(k + "="):
+                        vals[k] = line.split("=", 1)[1].strip().strip('"').strip("'")
+        pw = vals.get("KEYRING_PASSWORD") or vals.get("SUDO_PASSWORD", "")
     if not pw:
         return False
     e = dict(ENV, DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/%d/bus" % os.getuid(),
              XDG_RUNTIME_DIR="/run/user/%d" % os.getuid())
     subprocess.run(["pkill", "-f", "gnome-keyring-daemon"], env=e, capture_output=True)
-    import time; time.sleep(2)
+    time.sleep(2)
     subprocess.run(["gnome-keyring-daemon", "--replace", "--unlock", "--daemonize",
                     "--components=secrets,pkcs11"], input=pw, text=True, env=e, capture_output=True)
     time.sleep(2)
@@ -123,6 +132,52 @@ def ensure_ready(sky):
                     win = w
                     break
     return win
+
+
+def write_json_atomic(path, obj):
+    """Ghi tmp rồi os.replace: crash/đầy đĩa giữa chừng không làm hỏng file đích."""
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    # tmp bắt đầu bằng "." → nginx (rule chặn file ẩn) không bao giờ serve file dở dang
+    tmp = os.path.join(os.path.dirname(path) or ".", "." + os.path.basename(path) + ".tmp")
+    with open(tmp, "w") as f:
+        json.dump(obj, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, path)
+
+
+def load_history():
+    """Đọc lịch sử; nếu file hỏng thì GIỮ LẠI bản hỏng (.corrupt-<ts>) thay vì âm thầm xoá."""
+    if not os.path.exists(HIST):
+        return []
+    try:
+        with open(HIST) as f:
+            data = json.load(f)
+        if isinstance(data, list):
+            return data
+        raise ValueError("history không phải list")
+    except Exception as e:
+        bak = f"{HIST}.corrupt-{int(time.time())}"
+        try:
+            os.replace(HIST, bak)
+        except OSError:
+            pass
+        print(f"⚠️ history hỏng ({e}); đã chuyển sang {bak}", file=sys.stderr)
+        return []
+
+
+def record_failed_run(now, t0, errors, cells_total=0):
+    """Quét hỏng toàn bộ: KHÔNG ghi đè giá cũ bằng ô rỗng. Giữ fares/history cũ, chỉ cập nhật
+    last_run để dashboard báo lỗi (generated_at giữ nguyên → pill 'Dữ liệu cũ' tự bật)."""
+    old_path = os.path.join(WEB, "fares.json")
+    try:
+        with open(old_path) as f:
+            cur = json.load(f)
+    except Exception:
+        return False
+    cur["last_run"] = {"ts": now.isoformat(timespec="seconds"), "ok": False, "cells_filled": 0,
+                       "cells_total": cells_total or (cur.get("last_run") or {}).get("cells_total", 0),
+                       "duration_s": round(time.time() - t0, 1), "errors": errors[:20]}
+    write_json_atomic(old_path, cur)
+    return True
 
 
 def iso_date(yymmdd):
@@ -191,7 +246,8 @@ def main():
     old_path = os.path.join(WEB, "fares.json")
     if os.path.exists(old_path):
         try:
-            old = json.load(open(old_path))
+            with open(old_path) as f:
+                old = json.load(f)
             for rt in old.get("routes", []):
                 for f in rt.get("fares", []):
                     for k in ("sang", "trua", "toi"):
@@ -250,20 +306,24 @@ def main():
                     if f.get(k)]
             if vals:
                 mins[rt["id"]] = min(vals)
-        history = []
-        if os.path.exists(HIST):
-            try:
-                history = json.load(open(HIST))
-            except Exception:
-                history = []
-        history.append({"t": now.replace(minute=0, second=0, microsecond=0).isoformat(), "min": mins})
-        history = history[-400:]
-        os.makedirs(os.path.dirname(HIST), exist_ok=True)
-        json.dump(history, open(HIST, "w"), ensure_ascii=False, indent=1)
-
         cells_total = sum(len(rt["fares"]) * len(SLOTS) for rt in routes_out)
         cells_filled = sum(1 for rt in routes_out for f in rt["fares"] for sl in SLOTS
                            if (f.get(sl["key"]) or {}).get("price"))
+        if cells_filled == 0:
+            # không có giá nào → không ghi đè dữ liệu tốt bằng dữ liệu rỗng, không thêm điểm history rỗng
+            msg = "; ".join(errors[:3]) or "không ô nào có giá"
+            record_failed_run(now, t0, errors or [msg], cells_total)
+            if args.status:
+                print(f"❌ Vé máy bay: quét xong nhưng 0/{cells_total} ô có giá lúc "
+                      f"{now.strftime('%H:%M %d/%m')} — {msg[:140]} · giữ dữ liệu cũ")
+            else:
+                print(f"⚠️ 0/{cells_total} ô có giá, giữ dữ liệu cũ: {msg}")
+            return 0
+        history = load_history()
+        history.append({"t": now.replace(minute=0, second=0, microsecond=0).isoformat(), "min": mins})
+        history = history[-400:]
+        write_json_atomic(HIST, history)
+
         last_run = {
             "ts": now.isoformat(timespec="seconds"),
             "ok": not errors,
@@ -283,11 +343,7 @@ def main():
             "history": history[-169:],
             "last_run": last_run,
         }
-        os.makedirs(WEB, exist_ok=True)
-        tmp = os.path.join(WEB, ".fares.json.tmp")
-        with open(tmp, "w") as f:
-            json.dump(out, f, ensure_ascii=False, indent=1)
-        os.replace(tmp, os.path.join(WEB, "fares.json"))
+        write_json_atomic(os.path.join(WEB, "fares.json"), out)
         if args.status:
             print(status_line(out))
         elif not args.quiet:
@@ -295,6 +351,10 @@ def main():
         return 0
     except Exception as e:
         msg = f"{type(e).__name__}: {e}"
+        try:
+            record_failed_run(now, t0, [msg[:160]])
+        except Exception:
+            pass
         if args.status:
             print(f"❌ Vé máy bay: quét thất bại lúc {now.strftime('%H:%M %d/%m')} — {msg[:160]}")
             return 0

@@ -3,20 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Theo dõi giá vé · HAN</title>
+<title>Theo dõi giá vé</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ctext y=%2726%27 font-size=%2726%27%3E%E2%9C%88%EF%B8%8F%3C/text%3E%3C/svg%3E">
 <!--
   CÁCH DÙNG
-  1) Job hourly ghi đè nội dung JSON nằm giữa 2 marker DATA:START / DATA:END bên dưới
-     (hoặc ghi ra file JSON riêng rồi mở trang với ?data=fares.json).
-  2) Schema:
+  Trang fetch ./fares.json (hoặc ?data=<file cùng origin>) lúc tải và re-fetch định kỳ theo
+  interval_minutes. Schema (xem README §8):
      generated_at      ISO time của lần quét
-     interval_minutes  chu kỳ quét (60) — dùng để cảnh báo dữ liệu cũ
+     interval_minutes  chu kỳ quét — dùng để cảnh báo dữ liệu cũ và lịch re-fetch
      slots             [{key,label}] — cột khung giờ
-     routes[]          {code, name, note?, fares:[{date:"YYYY-MM-DD", <slotKey>: {price, airline?, dep?, prev?} | null}]}
-                       null = không có chuyến; prev = giá lần quét trước (tuỳ chọn, để hiện ▲▼ từng ô)
-     history[]         {t, min:{<routeCode>: giá rẻ nhất}} — append 1 dòng mỗi lần chạy
-     last_run          {ts, ok, cells_filled, cells_total, duration_s, errors[]} — trạng thái lần quét
-                       gần nhất; hiện 1 dải ngay dưới header (thay cho báo cáo chi tiết trên Slack)
+     routes[]          {id?, code, name, note?, origin?, fares:[{date:"YYYY-MM-DD", <slotKey>: {price, airline?, dep?, prev?} | null}]}
+     history[]         {t, min:{<routeId>: giá rẻ nhất}}
+     last_run          {ts, ok, cells_filled, cells_total, duration_s, errors[]}
      demo_history      true → hiện nhãn "dữ liệu demo" trên biểu đồ lịch sử
 -->
 <style>
@@ -102,7 +100,7 @@ table.heat td.none{background:repeating-linear-gradient(45deg,var(--surface-2) 0
 table.heat td.best{box-shadow:inset 0 0 0 2px var(--best-ring)}
 table.heat td .sub2{display:block;font-size:10.5px;font-weight:500;opacity:.85;line-height:1.1}
 .note{color:var(--text-secondary);font-size:12.5px;margin-top:10px;min-height:1em}
-.scale{display:flex;align-items:center;gap:8px;color:var(--text-muted);font-size:12px;margin:0 0 12px}
+.scale{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--text-muted);font-size:12px;margin:0 0 12px}
 .scale .bar{display:flex;height:10px;flex:0 0 180px;border-radius:3px;overflow:hidden}
 .scale .bar span{flex:1}
 .scale .nf{display:inline-block;width:16px;height:10px;border-radius:2px;background:repeating-linear-gradient(45deg,var(--surface-2) 0 3px,var(--hatch) 3px 4px);margin-left:10px}
@@ -132,10 +130,19 @@ table.full th,table.full td{padding:6px 8px;border-bottom:1px solid var(--border
 table.full th:first-child,table.full td:first-child,table.full th:nth-child(2),table.full td:nth-child(2){text-align:left}
 table.full th{color:var(--text-muted);font-weight:500}
 footer{color:var(--text-muted);font-size:12px;margin-top:14px}
+/* ô grid phải được phép co lại, nếu không nội dung rộng đẩy cả trang tràn ngang */
+.kpis>*,.routes>*,.charts>*{min-width:0}
+.tablewrap{overflow-x:auto}
+.chart-box{overflow:hidden}
 @media (max-width:980px){
   .kpis{grid-template-columns:repeat(2,1fr)}
   .kpis.many{grid-template-columns:repeat(2,1fr)}
   .routes,.charts{grid-template-columns:1fr}
+}
+@media (max-width:520px){
+  .wrap{padding:16px 12px 32px}
+  .kpis,.kpis.many{grid-template-columns:1fr}
+  .kpi.hero .value{font-size:28px}
 }
 @media (forced-colors:active){table.heat td.best{outline:2px solid CanvasText}}
 </style>
@@ -187,394 +194,6 @@ footer{color:var(--text-muted);font-size:12px;margin-top:14px}
 </div>
 <div id="tip" role="tooltip"></div>
 
-<!-- DATA:START — job hourly ghi đè JSON trong thẻ này -->
-<script id="fare-data" type="application/json">
-{
- "generated_at": "2026-11-18T10:00:00+07:00",
- "interval_minutes": 60,
- "demo_history": true,
- "origin": {
-  "code": "HAN",
-  "name": "Hà Nội"
- },
- "slots": [
-  {
-   "key": "sang",
-   "label": "Sáng"
-  },
-  {
-   "key": "trua",
-   "label": "Trưa"
-  },
-  {
-   "key": "toi",
-   "label": "Tối"
-  }
- ],
- "routes": [
-  {
-   "code": "SGN",
-   "name": "TP.HCM",
-   "note": "",
-   "fares": [
-    {
-     "date": "2026-12-04",
-     "sang": {
-      "price": 1678305
-     },
-     "trua": null,
-     "toi": {
-      "price": 1534662
-     }
-    },
-    {
-     "date": "2026-12-11",
-     "sang": {
-      "price": 1513778
-     },
-     "trua": null,
-     "toi": {
-      "price": 1410226
-     }
-    },
-    {
-     "date": "2026-12-18",
-     "sang": {
-      "price": 1538677
-     },
-     "trua": null,
-     "toi": {
-      "price": 1459902
-     }
-    },
-    {
-     "date": "2026-12-25",
-     "sang": {
-      "price": 1410226
-     },
-     "trua": {
-      "price": 1429723
-     },
-     "toi": {
-      "price": 1287982,
-      "airline": "VietJet",
-      "dep": "22:45"
-     }
-    }
-   ]
-  },
-  {
-   "code": "DLI",
-   "name": "Đà Lạt",
-   "note": "Chặng đắt nhất — 04/12 sáng tới 2,36tr.",
-   "fares": [
-    {
-     "date": "2026-12-04",
-     "sang": {
-      "price": 2362053
-     },
-     "trua": {
-      "price": 2171012
-     },
-     "toi": {
-      "price": 2171012
-     }
-    },
-    {
-     "date": "2026-12-11",
-     "sang": {
-      "price": 2171012
-     },
-     "trua": {
-      "price": 1893366
-     },
-     "toi": {
-      "price": 2000840
-     }
-    },
-    {
-     "date": "2026-12-18",
-     "sang": {
-      "price": 2171012
-     },
-     "trua": {
-      "price": 1900853
-     },
-     "toi": {
-      "price": 2000840
-     }
-    },
-    {
-     "date": "2026-12-25",
-     "sang": {
-      "price": 2171012
-     },
-     "trua": {
-      "price": 1695613,
-      "airline": "Vietravel",
-      "dep": "17:40"
-     },
-     "toi": {
-      "price": 1849633
-     }
-    }
-   ]
-  },
-  {
-   "code": "CXR",
-   "name": "Cam Ranh",
-   "note": "Chặng ổn định nhất.",
-   "fares": [
-    {
-     "date": "2026-12-04",
-     "sang": {
-      "price": 1423252
-     },
-     "trua": {
-      "price": 1444813
-     },
-     "toi": {
-      "price": 1338138
-     }
-    },
-    {
-     "date": "2026-12-11",
-     "sang": {
-      "price": 1549493
-     },
-     "trua": {
-      "price": 1444813
-     },
-     "toi": {
-      "price": 1330709,
-      "airline": "Sun PhuQuoc",
-      "dep": "18:00"
-     }
-    },
-    {
-     "date": "2026-12-18",
-     "sang": {
-      "price": 1448605
-     },
-     "trua": {
-      "price": 1558344
-     },
-     "toi": {
-      "price": 1448605
-     }
-    },
-    {
-     "date": "2026-12-25",
-     "sang": {
-      "price": 1695613
-     },
-     "trua": {
-      "price": 1862276
-     },
-     "toi": {
-      "price": 1835617
-     }
-    }
-   ]
-  }
- ],
- "history": [
-  {
-   "t": "2026-11-17T11:00:00+07:00",
-   "min": {
-    "SGN": 1395200,
-    "DLI": 1809700,
-    "CXR": 1443000
-   }
-  },
-  {
-   "t": "2026-11-17T12:00:00+07:00",
-   "min": {
-    "SGN": 1386300,
-    "DLI": 1790400,
-    "CXR": 1429400
-   }
-  },
-  {
-   "t": "2026-11-17T13:00:00+07:00",
-   "min": {
-    "SGN": 1369200,
-    "DLI": 1782200,
-    "CXR": 1431600
-   }
-  },
-  {
-   "t": "2026-11-17T14:00:00+07:00",
-   "min": {
-    "SGN": 1368200,
-    "DLI": 1776600,
-    "CXR": 1412300
-   }
-  },
-  {
-   "t": "2026-11-17T15:00:00+07:00",
-   "min": {
-    "SGN": 1362200,
-    "DLI": 1795100,
-    "CXR": 1422300
-   }
-  },
-  {
-   "t": "2026-11-17T16:00:00+07:00",
-   "min": {
-    "SGN": 1346700,
-    "DLI": 1738800,
-    "CXR": 1437700
-   }
-  },
-  {
-   "t": "2026-11-17T17:00:00+07:00",
-   "min": {
-    "SGN": 1369000,
-    "DLI": 1745300,
-    "CXR": 1422700
-   }
-  },
-  {
-   "t": "2026-11-17T18:00:00+07:00",
-   "min": {
-    "SGN": 1367600,
-    "DLI": 1752200,
-    "CXR": 1420900
-   }
-  },
-  {
-   "t": "2026-11-17T19:00:00+07:00",
-   "min": {
-    "SGN": 1362000,
-    "DLI": 1733700,
-    "CXR": 1390200
-   }
-  },
-  {
-   "t": "2026-11-17T20:00:00+07:00",
-   "min": {
-    "SGN": 1342300,
-    "DLI": 1711300,
-    "CXR": 1397500
-   }
-  },
-  {
-   "t": "2026-11-17T21:00:00+07:00",
-   "min": {
-    "SGN": 1340800,
-    "DLI": 1712100,
-    "CXR": 1396100
-   }
-  },
-  {
-   "t": "2026-11-17T22:00:00+07:00",
-   "min": {
-    "SGN": 1356900,
-    "DLI": 1694300,
-    "CXR": 1394300
-   }
-  },
-  {
-   "t": "2026-11-17T23:00:00+07:00",
-   "min": {
-    "SGN": 1334000,
-    "DLI": 1683000,
-    "CXR": 1378000
-   }
-  },
-  {
-   "t": "2026-11-18T00:00:00+07:00",
-   "min": {
-    "SGN": 1354700,
-    "DLI": 1679700,
-    "CXR": 1361000
-   }
-  },
-  {
-   "t": "2026-11-18T01:00:00+07:00",
-   "min": {
-    "SGN": 1329800,
-    "DLI": 1670400,
-    "CXR": 1375600
-   }
-  },
-  {
-   "t": "2026-11-18T02:00:00+07:00",
-   "min": {
-    "SGN": 1307100,
-    "DLI": 1660000,
-    "CXR": 1413700
-   }
-  },
-  {
-   "t": "2026-11-18T03:00:00+07:00",
-   "min": {
-    "SGN": 1316700,
-    "DLI": 1678600,
-    "CXR": 1404100
-   }
-  },
-  {
-   "t": "2026-11-18T04:00:00+07:00",
-   "min": {
-    "SGN": 1304400,
-    "DLI": 1674900,
-    "CXR": 1395600
-   }
-  },
-  {
-   "t": "2026-11-18T05:00:00+07:00",
-   "min": {
-    "SGN": 1289500,
-    "DLI": 1647200,
-    "CXR": 1358600
-   }
-  },
-  {
-   "t": "2026-11-18T06:00:00+07:00",
-   "min": {
-    "SGN": 1275300,
-    "DLI": 1640800,
-    "CXR": 1377900
-   }
-  },
-  {
-   "t": "2026-11-18T07:00:00+07:00",
-   "min": {
-    "SGN": 1260000,
-    "DLI": 1632400,
-    "CXR": 1342800
-   }
-  },
-  {
-   "t": "2026-11-18T08:00:00+07:00",
-   "min": {
-    "SGN": 1271400,
-    "DLI": 1661700,
-    "CXR": 1335200
-   }
-  },
-  {
-   "t": "2026-11-18T09:00:00+07:00",
-   "min": {
-    "SGN": 1270600,
-    "DLI": 1659600,
-    "CXR": 1327800
-   }
-  },
-  {
-   "t": "2026-11-18T10:00:00+07:00",
-   "min": {
-    "SGN": 1287982,
-    "DLI": 1695613,
-    "CXR": 1330709
-   }
-  }
- ]
-}
-</script>
-<!-- DATA:END -->
 
 <script>
 (function(){
@@ -601,9 +220,9 @@ $('#themeBtn').onclick=()=>{
   const next=isDark()?'light':'dark';
   document.documentElement.dataset.theme=next;
   try{localStorage.setItem('fare-theme',next)}catch(e){}
-  render(DATA);
+  if(DATA)render(DATA);
 };
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>render(DATA));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>DATA&&render(DATA));
 
 // ---------- tooltip ----------
 const tip=$('#tip');
@@ -616,7 +235,8 @@ const hideTip=()=>tip.style.opacity=0;
 // ---------- data ----------
 let DATA;
 async function load(){
-  const q=new URLSearchParams(location.search).get('data')||'fares.json';
+  let q=new URLSearchParams(location.search).get('data')||'fares.json';
+  if(/^([a-z][a-z0-9+.-]*:|\/\/)/i.test(q)) q='fares.json';   // chỉ cho file cùng origin
   const r=await fetch(q,{cache:'no-store'});return r.json();
 }
 
@@ -693,8 +313,9 @@ function render(d){
 
   // KPIs
   const overall=A.routes.filter(r=>r.best).sort((a,b)=>a.best.price-b.best.price)[0];
+  const hasPrice=!!overall;
   const extra=b=>[b.airline,b.dep].filter(Boolean).join(' ');
-  let k=`<div class="card kpi hero"><div class="label">🏆 Rẻ nhất toàn bộ</div>
+  let k=!hasPrice?`<div class="card kpi hero"><div class="label">🏆 Rẻ nhất toàn bộ</div><div class="value">—</div><div class="detail">Chưa có giá nào trong lần quét này — đang hiển thị trạng thái lần quét ở trên.</div></div>`:`<div class="card kpi hero"><div class="label">🏆 Rẻ nhất toàn bộ</div>
     <div class="value">${fmtFull(overall.best.price)}</div>
     <div class="detail">${OG(overall)} → ${esc(overall.code)} (${esc(overall.name)}) · ${dLabel(overall.best.date)} ${esc(overall.best.slot.label.toLowerCase())}${extra(overall.best)?' · '+esc(extra(overall.best)):''}</div></div>`;
   A.routes.forEach(r=>{
@@ -709,7 +330,7 @@ function render(d){
 
   // scale legend
   $('#scale').innerHTML=`Rẻ <span class="bar">${RAMP.map(c=>`<span style="background:${c}"></span>`).join('')}</span> Đắt
-    <span style="margin-left:6px">${fmtShort(A.gMin)} – ${fmtShort(A.gMax)}</span>
+    <span style="margin-left:6px">${hasPrice?fmtShort(A.gMin)+' – '+fmtShort(A.gMax):'—'}</span>
     <span class="nf"></span> Không có chuyến <span class="bf"></span> Rẻ nhất chặng`;
 
   // heatmaps
@@ -778,7 +399,7 @@ function render(d){
         const b=r.best&&c.price===r.best.price;
         return `<td>${b?'🏆 ':''}${fmtFull(c.price)}${c.airline?` <span style="color:var(--text-muted)">(${esc(c.airline)}${c.dep?' '+esc(c.dep):''})</span>`:''}</td>`}).join('')+'</tr>';
   }));
-  $('#fullTable').innerHTML=t+'</tbody></table>';
+  $('#fullTable').innerHTML='<div class="tablewrap">'+t+'</tbody></table></div>';
   $('#foot').textContent=`Lần quét: ${gen.toLocaleString('vi-VN')} · Chu kỳ ${iv} phút`;
 }
 
@@ -787,6 +408,7 @@ function lineChart(el,legendEl,o){
   const W=Math.max(320,el.clientWidth||600),H=230,m={t:12,r:78,b:28,l:46};
   const iw=W-m.l-m.r, ih=H-m.t-m.b;
   const all=o.series.flatMap(s=>s.values).filter(v=>v!=null);
+  if(!all.length){el.innerHTML='<p class="hint">Chưa có dữ liệu giá để vẽ biểu đồ.</p>';legendEl.innerHTML='';return;}
   let lo=Math.min(...all),hi=Math.max(...all);const pad=(hi-lo)*.12||hi*.05;lo-=pad;hi+=pad;
   const n=o.xs.length;
   const X=i=>m.l+(n===1?iw/2:i/(n-1)*iw), Y=v=>m.t+ih-(v-lo)/(hi-lo)*ih;
@@ -824,9 +446,18 @@ function lineChart(el,legendEl,o){
 function niceStep(x){const p=Math.pow(10,Math.floor(Math.log10(x)));const f=x/p;return (f<1.5?1:f<3.5?2:f<7.5?5:10)*p;}
 
 let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>DATA&&render(DATA),150)});
-load().then(d=>{DATA=d;render(d);}).catch(err=>{document.querySelector('.wrap').insertAdjacentHTML('afterbegin',`<div class="card" style="color:var(--critical)">Không đọc được dữ liệu: ${esc(err.message)}</div>`)});
-// Tự tải lại sau mỗi lần quét (+2 phút đệm)
-setTimeout(()=>location.reload(),((DATA?.interval_minutes)||60)*60000+120000);
+async function refresh(){
+  try{DATA=await load();document.getElementById('loadErr')?.remove();render(DATA);}
+  catch(err){
+    // lỗi tải/ render: giữ dữ liệu cũ nếu có, chỉ báo lỗi một lần
+    if(!DATA){document.querySelector('.wrap').insertAdjacentHTML('afterbegin',`<div class="card" id="loadErr" style="color:var(--critical)">Không đọc được dữ liệu: ${esc(err.message)}</div>`);}
+  }
+  // lịch re-fetch dựa trên interval THẬT của dữ liệu (tối thiểu 5 phút, tối đa 1 giờ):
+  // dữ liệu chỉ đổi mỗi lần quét nên không cần reload cả trang
+  const iv=DATA?.interval_minutes||60;
+  setTimeout(refresh,Math.min(60,Math.max(5,iv/6))*60000);
+}
+refresh();
 })();
 </script>
 </body>

@@ -59,28 +59,49 @@ def _dbus_env():
 
 
 def keyring_locked():
-    """True = collection 'default' (Chrome dùng để giải mã cookie) đang khoá.
-    False = đang mở. None = không đọc được trạng thái (thiếu gdbus / bus chết).
+    """Trạng thái secret của Chrome cho việc giải mã cookie.
 
-    Chỉ đọc thuộc tính qua D-Bus — KHÔNG mở prompt, KHÔNG phá daemon đang chạy."""
+    False = có item Chrome trong collection ĐANG MỞ → Chrome start lại vẫn đọc được cookie, không cần unlock.
+    True  = mọi item Chrome đều nằm trong collection đang KHOÁ → Chrome sẽ treo ở dialog.
+    None  = không đọc được trạng thái (thiếu gdbus / bus chết) → caller fallback hành vi cũ.
+
+    Dò theo item (`SearchItems({'app_id': 'com.google.Chrome'})`) chứ KHÔNG theo alias 'default':
+    trên máy này alias default trỏ tới collection rỗng đang khoá, trong khi secret Chrome thật nằm
+    trong collection `login` đã mở → xét alias sẽ báo khoá sai và pkill keyring vô ích.
+
+    Chỉ đọc qua D-Bus — KHÔNG mở prompt, KHÔNG phá daemon đang chạy."""
     e = _dbus_env()
     try:
         r = subprocess.run(["gdbus", "call", "--session", "--dest", "org.freedesktop.secrets",
                             "--object-path", "/org/freedesktop/secrets", "--method",
-                            "org.freedesktop.Secret.Service.ReadAlias", "default"],
+                            "org.freedesktop.Secret.Service.SearchItems",
+                            "{'app_id': 'com.google.Chrome'}"],
                            env=e, capture_output=True, text=True, timeout=10)
-        m = re.search(r"'([^']+)'", r.stdout or "")
+        out = (r.stdout or "").strip()
+        if "], [" in out:
+            unlocked_part, locked_part = out.split("], [", 1)
+            if "objectpath" in unlocked_part:
+                return False
+            if "objectpath" in locked_part:
+                return True
+            return None
+        # không parse được → thử alias 'default' (hành vi cũ)
+        r1 = subprocess.run(["gdbus", "call", "--session", "--dest", "org.freedesktop.secrets",
+                             "--object-path", "/org/freedesktop/secrets", "--method",
+                             "org.freedesktop.Secret.Service.ReadAlias", "default"],
+                            env=e, capture_output=True, text=True, timeout=10)
+        m = re.search(r"'([^']+)'", r1.stdout or "")
         if not m:
             return None
-        coll = m.group(1)
         r2 = subprocess.run(["gdbus", "call", "--session", "--dest", "org.freedesktop.secrets",
-                             "--object-path", coll, "--method", "org.freedesktop.DBus.Properties.Get",
+                             "--object-path", m.group(1), "--method",
+                             "org.freedesktop.DBus.Properties.Get",
                              "org.freedesktop.Secret.Collection", "Locked"],
                             env=e, capture_output=True, text=True, timeout=10)
-        out = r2.stdout or ""
-        if "(<true>,)" in out:
+        out2 = r2.stdout or ""
+        if "(<true>,)" in out2:
             return True
-        if "(<false>,)" in out:
+        if "(<false>,)" in out2:
             return False
         return None
     except Exception:
@@ -111,19 +132,21 @@ def unlock_keyring():
                         vals[k] = line.split("=", 1)[1].strip().strip('"').strip("'")
         pw = vals.get("KEYRING_PASSWORD") or vals.get("SUDO_PASSWORD", "")
     if not pw:
-        print("⚠️ keyring đang khoá nhưng không có KEYRING_PASSWORD → Chrome sẽ treo ở dialog",
-              file=sys.stderr)
-        return False
+        # GDM autologin mở khoá keyring 'login' bằng mật khẩu RỖNG → thử luôn chuỗi rỗng
+        print("⚠️ không có KEYRING_PASSWORD — thử unlock keyring bằng mật khẩu rỗng", file=sys.stderr)
     e = _dbus_env()
-    subprocess.run(["pkill", "-f", "gnome-keyring-daemon"], env=e, capture_output=True)
-    time.sleep(2)
-    subprocess.run(["gnome-keyring-daemon", "--replace", "--unlock", "--daemonize",
-                    "--components=secrets,pkcs11"], input=pw, text=True, env=e, capture_output=True)
-    time.sleep(2)
-    if keyring_locked() is True:
-        print("⚠️ đã thử unlock keyring nhưng vẫn khoá (KEYRING_PASSWORD sai?)", file=sys.stderr)
-        return False
-    return True
+    # Thử lần lượt: mật khẩu cấu hình, rồi chuỗi rỗng (GDM autologin). Dừng khi hết khoá.
+    for cand in ([pw, ""] if pw else [""]):  # pw cấu hình trước, rồi rỗng (GDM autologin)
+        subprocess.run(["pkill", "-f", "gnome-keyring-daemon"], env=e, capture_output=True)
+        time.sleep(2)
+        subprocess.run(["gnome-keyring-daemon", "--replace", "--unlock", "--daemonize",
+                        "--components=secrets,pkcs11"], input=cand, text=True, env=e,
+                       capture_output=True)
+        time.sleep(2)
+        if keyring_locked() is not True:
+            return True
+    print("⚠️ đã thử unlock keyring nhưng vẫn khoá (KEYRING_PASSWORD sai?)", file=sys.stderr)
+    return False
 
 
 def ensure_ready(sky):

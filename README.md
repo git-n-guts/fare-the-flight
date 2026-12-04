@@ -197,10 +197,12 @@ sidebar "từ … ₫".
   Tắt khoá màn hình: `gsettings set org.gnome.desktop.screensaver lock-enabled false`
   (vẫn cho blank DPMS). Script có `wake_display()` mỗi lần chạy.
 - **Gnome keyring locked sau reboot** → Chrome treo ở dialog "Authentication required" (dialog này
-  không xuất hiện trong `wmctrl -l`, không detect được bằng `xdotool search`). Pipeline **probe** trạng
-  thái collection `default` qua D-Bus (`Secret.Collection.Locked`, chỉ đọc, không prompt): nếu đang mở
-  thì không đụng daemon; chỉ khi khoá mới `pkill` + `--replace --unlock`, rồi probe lại và cảnh báo nếu
-  vẫn khoá (sai `KEYRING_PASSWORD`).
+  không xuất hiện trong `wmctrl -l`, không detect được bằng `xdotool search`). Pipeline **probe** vị trí
+  secret Chrome qua D-Bus (`SearchItems({'app_id': 'com.google.Chrome'})`, chỉ đọc, không prompt): có item
+  trong collection đang mở ⇒ không đụng daemon. Chỉ khi mọi item Chrome đều khoá mới `pkill` +
+  `--replace --unlock` (thử `KEYRING_PASSWORD` rồi mật khẩu rỗng của GDM autologin), probe lại và cảnh
+  báo nếu vẫn khoá. Đừng probe theo alias `default`: alias có thể trỏ tới collection rỗng đang khoá trong
+  khi secret thật nằm ở collection `login`.
 - **SingletonSocket stale** → handoff `google-chrome <url>` treo tới timeout. Luôn set
   `TMPDIR=/tmp` khi launch Chrome, và xoá `Singleton*` chỉ khi Chrome **không** chạy.
 - **Launch Chrome bằng URL** (`google-chrome "<url>"`), không gõ URL bằng `xdotool` — gõ vào cửa sổ

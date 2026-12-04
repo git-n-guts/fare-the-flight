@@ -149,6 +149,20 @@ class KeyringGateTest(unittest.TestCase):
         with mock.patch.object(self.m.subprocess, "run", side_effect=boom):
             self.assertIsNone(self.m.keyring_locked())
 
+    def _fake(self, stdout):
+        return lambda *a, **kw: types.SimpleNamespace(stdout=stdout, returncode=0)
+
+    def test_item_in_unlocked_collection_means_no_unlock_needed(self):
+        out = ("([objectpath '/org/freedesktop/secrets/collection/login/1'], "
+               "[objectpath '/org/freedesktop/secrets/collection/Default_5fkeyring/6'])\n")
+        with mock.patch.object(self.m.subprocess, "run", side_effect=self._fake(out)):
+            self.assertFalse(self.m.keyring_locked())
+
+    def test_item_only_in_locked_collection_means_locked(self):
+        out = ("([], [objectpath '/org/freedesktop/secrets/collection/Default_5fkeyring/6'])\n")
+        with mock.patch.object(self.m.subprocess, "run", side_effect=self._fake(out)):
+            self.assertTrue(self.m.keyring_locked())
+
 
 class ScraperDateTest(unittest.TestCase):
     def test_day_match_is_exact(self):

@@ -54,7 +54,19 @@ def key(win, k):
     run(["xdotool", "key", "--window", win, "--clearmodifiers", k])
 
 
-CHROME = "/usr/bin/google-chrome"
+def _find_chrome():
+    """Binary Chrome: CHROME_BIN > các vị trí phổ biến. Máy này dùng /usr/bin/google-chrome."""
+    for c in (os.environ.get("CHROME_BIN"), "/usr/bin/google-chrome",
+              "/usr/bin/google-chrome-stable", "/opt/google/chrome/google-chrome",
+              "/usr/bin/chromium", "/usr/bin/chromium-browser"):
+        if c and os.path.exists(c):
+            return c
+    return "google-chrome"
+
+
+CHROME = _find_chrome()
+# Chuỗi để pgrep/pkill nhận diện tiến trình Chrome thật (override nếu Chrome nằm chỗ khác).
+CHROME_PROC = os.environ.get("CHROME_PROC", "/opt/google/chrome/chrome")
 PROFILE_DIR = os.path.expanduser("~/.config/google-chrome")
 # Chrome đặt SingletonSocket trong $TMPDIR; hermes scratch bị prune 24h → socket biến mất
 # → lần launch sau treo 90s khi handoff URL. Ép chrome dùng /tmp cho ổn định.
@@ -70,7 +82,7 @@ def _clear_singletons():
 
 
 def chrome_running():
-    return bool(subprocess.run(["pgrep", "-f", "/opt/google/chrome/chrome"],
+    return bool(subprocess.run(["pgrep", "-f", CHROME_PROC],
                                capture_output=True, text=True).stdout.strip())
 
 
@@ -110,7 +122,7 @@ def open_url(url):
         return
     except subprocess.TimeoutExpired:
         # Handoff sang instance đang chạy bị treo (socket stale) → relaunch sạch với URL.
-        subprocess.run(["pkill", "-9", "-f", "/opt/google/chrome/[c]hrome"], env=ENV)
+        subprocess.run(["pkill", "-9", "-f", CHROME_PROC], env=ENV)
         time.sleep(3)
         _clear_singletons()
         subprocess.Popen([CHROME, "--profile-directory=Default",

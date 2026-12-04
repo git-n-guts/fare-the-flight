@@ -7,7 +7,7 @@ Chạy: python3 fares_publish.py [--quiet]
 Kết quả: /home/ai-representation/fare-the-flight/fares.json
 Exit code 0 = OK, khác 0 = lỗi (stdout 1 dòng lỗi ngắn để cron báo).
 """
-import argparse, importlib.util, json, os, subprocess, sys, datetime, tempfile, time
+import argparse, importlib.util, json, os, re, subprocess, sys, datetime, tempfile, time
 
 # Đường dẫn có thể override bằng biến môi trường (mặc định = layout chuẩn của máy chạy).
 SPEC = os.environ.get("SCRAPER_PATH", os.path.expanduser("~/.hermes/scripts/skyscanner_check.py"))
@@ -53,10 +53,50 @@ def keyring_dialog_open():
     return "Authentication required" in out
 
 
+def _dbus_env():
+    return dict(ENV, DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/%d/bus" % os.getuid(),
+                XDG_RUNTIME_DIR="/run/user/%d" % os.getuid())
+
+
+def keyring_locked():
+    """True = collection 'default' (Chrome dùng để giải mã cookie) đang khoá.
+    False = đang mở. None = không đọc được trạng thái (thiếu gdbus / bus chết).
+
+    Chỉ đọc thuộc tính qua D-Bus — KHÔNG mở prompt, KHÔNG phá daemon đang chạy."""
+    e = _dbus_env()
+    try:
+        r = subprocess.run(["gdbus", "call", "--session", "--dest", "org.freedesktop.secrets",
+                            "--object-path", "/org/freedesktop/secrets", "--method",
+                            "org.freedesktop.Secret.Service.ReadAlias", "default"],
+                           env=e, capture_output=True, text=True, timeout=10)
+        m = re.search(r"'([^']+)'", r.stdout or "")
+        if not m:
+            return None
+        coll = m.group(1)
+        r2 = subprocess.run(["gdbus", "call", "--session", "--dest", "org.freedesktop.secrets",
+                             "--object-path", coll, "--method", "org.freedesktop.DBus.Properties.Get",
+                             "org.freedesktop.Secret.Collection", "Locked"],
+                            env=e, capture_output=True, text=True, timeout=10)
+        out = r2.stdout or ""
+        if "(<true>,)" in out:
+            return True
+        if "(<false>,)" in out:
+            return False
+        return None
+    except Exception:
+        return None
+
+
 def unlock_keyring():
     """Mở khoá GNOME keyring. Mật khẩu lấy từ biến môi trường KEYRING_PASSWORD, hoặc dòng
     KEYRING_PASSWORD= trong ~/.hermes/.env. SUDO_PASSWORD= vẫn được chấp nhận (deprecated,
-    sẽ bị bỏ) để không làm gãy máy đang chạy — nên chuyển sang KEYRING_PASSWORD."""
+    sẽ bị bỏ) để không làm gãy máy đang chạy — nên chuyển sang KEYRING_PASSWORD.
+
+    Chỉ pkill + --replace khi keyring THẬT SỰ đang khoá: pkill mỗi lần quét sẽ phá phiên
+    keyring của các app khác đang dùng (Chrome/Evolution/...) và có thể tạo keyring mới rỗng."""
+    locked = keyring_locked()
+    if locked is False and not keyring_dialog_open():
+        return True  # đã mở sẵn — không đụng vào daemon
     pw = os.environ.get("KEYRING_PASSWORD", "")
     envf = os.path.expanduser("~/.hermes/.env")
     if not pw and os.path.exists(envf):
@@ -71,14 +111,18 @@ def unlock_keyring():
                         vals[k] = line.split("=", 1)[1].strip().strip('"').strip("'")
         pw = vals.get("KEYRING_PASSWORD") or vals.get("SUDO_PASSWORD", "")
     if not pw:
+        print("⚠️ keyring đang khoá nhưng không có KEYRING_PASSWORD → Chrome sẽ treo ở dialog",
+              file=sys.stderr)
         return False
-    e = dict(ENV, DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/%d/bus" % os.getuid(),
-             XDG_RUNTIME_DIR="/run/user/%d" % os.getuid())
+    e = _dbus_env()
     subprocess.run(["pkill", "-f", "gnome-keyring-daemon"], env=e, capture_output=True)
     time.sleep(2)
     subprocess.run(["gnome-keyring-daemon", "--replace", "--unlock", "--daemonize",
                     "--components=secrets,pkcs11"], input=pw, text=True, env=e, capture_output=True)
     time.sleep(2)
+    if keyring_locked() is True:
+        print("⚠️ đã thử unlock keyring nhưng vẫn khoá (KEYRING_PASSWORD sai?)", file=sys.stderr)
+        return False
     return True
 
 
@@ -113,14 +157,14 @@ def ensure_ready(sky):
                 break
         if not ok:
             # Chrome treo hẳn → kill rồi launch trực tiếp bằng URL
-            subprocess.run(["pkill", "-9", "-f", "/opt/google/chrome/[c]hrome"], env=ENV)
+            subprocess.run(["pkill", "-9", "-f", getattr(sky, "CHROME_PROC", "/opt/google/chrome/chrome")], env=ENV)
             time.sleep(4)
             for f in ("SingletonLock", "SingletonSocket", "SingletonCookie"):
                 try:
                     os.remove(os.path.join(os.path.expanduser("~/.config/google-chrome"), f))
                 except OSError:
                     pass
-            subprocess.Popen(["/usr/bin/google-chrome", "--profile-directory=Default",
+            subprocess.Popen([getattr(sky, "CHROME", "/usr/bin/google-chrome"), "--profile-directory=Default",
                               "--no-first-run", "--no-default-browser-check",
                               "https://www.skyscanner.com.vn/"],
                              env=ENV, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -188,7 +232,7 @@ def vnd(n):
     return f"{int(n):,}".replace(",", ".") + "₫"
 
 
-def status_line(out):
+def status_line(out, prev_filled=None):
     """Một dòng trạng thái duy nhất cho cron (Slack) — chi tiết đã nằm trên dashboard."""
     lr = out.get("last_run") or {}
     ts = datetime.datetime.fromisoformat(lr.get("ts") or out["generated_at"]).strftime("%H:%M %d/%m")
@@ -196,6 +240,9 @@ def status_line(out):
     errors = lr.get("errors") or []
     head = "✅" if (not errors and filled) else ("⚠️" if filled else "❌")
     parts = [f"{head} Vé máy bay {len(out['routes'])} chặng · quét {ts} · {filled}/{total} ô có giá"]
+    # tụt mạnh so lần trước (captcha/scraper lỗi một phần) → cảnh báo ngay trên dòng status
+    if prev_filled and filled < prev_filled * 0.7:
+        parts.append(f"⚠️ tụt {prev_filled}→{filled} ô")
 
     best = None
     down = up = 0
@@ -243,11 +290,13 @@ def main():
     now = datetime.datetime.now().astimezone()
     # giá lần chạy trước → prev cho từng ô (▲▼ trên dashboard)
     prev_map = {}
+    prev_filled = None
     old_path = os.path.join(WEB, "fares.json")
     if os.path.exists(old_path):
         try:
             with open(old_path) as f:
                 old = json.load(f)
+            prev_filled = (old.get("last_run") or {}).get("cells_filled")
             for rt in old.get("routes", []):
                 for f in rt.get("fares", []):
                     for k in ("sang", "trua", "toi"):
@@ -345,7 +394,7 @@ def main():
         }
         write_json_atomic(os.path.join(WEB, "fares.json"), out)
         if args.status:
-            print(status_line(out))
+            print(status_line(out, prev_filled))
         elif not args.quiet:
             print("OK", now.strftime("%F %T"), mins)
         return 0
